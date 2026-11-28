@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+（なし）
+
+### デモプラグイン
+
+（なし）
+
+## [0.56.0](https://github.com/sevenc-nanashi/aviutl2-rs/releases/tag/0.56.0)
+
 - **Breaking**: 最小サポートを2.1.20に引き上げ
 - **Breaking**: アンカー関連のAPIを更新
 
