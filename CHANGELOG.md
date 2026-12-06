@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+（なし）
+
+### デモプラグイン
+
+（なし）
+
+## [0.57.0](https://github.com/sevenc-nanashi/aviutl2-rs/releases/tag/0.57.0)
+
 - **Breaking**: 最小サポートを2.1.21に引き上げ
 - **Breaking**: `exec_effect`のparamの型を`&str`に固定
 
