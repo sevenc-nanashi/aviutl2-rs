@@ -45,15 +45,15 @@ pub trait __FilterConfigFieldNames {
 /// ```rust
 /// #[aviutl2::filter::filter_config_items]
 /// struct MyFilterConfig {
-///     #[track(name = "MyTrack", range = 0.0..=100.0, step = 1.0)]
+///     #[track(name = "My Track", range = 0.0..=100.0, step = 1.0, default = 50.0)]
 ///     my_track: f64,
-///     #[check(name = "MyCheck")]
+///     #[check(name = "My Check", default = true)]
 ///     my_check: bool,
 /// }
 ///
 /// # fn main() {
 /// let track_name = aviutl2::filter_config_field_name!(MyFilterConfig, my_track);
-/// assert_eq!(track_name, "MyTrack");
+/// assert_eq!(track_name, "My Track");
 /// # }
 /// ```
 #[macro_export]
