@@ -1647,6 +1647,27 @@ impl<U: super::FilterUserdata> FilterProcVideo<U> {
         }
     }
 
+    /// 現在のオブジェクトを個別オブジェクトとして描画する。
+    ///
+    /// 個別オブジェクトごとにindexを増やしながら呼び出します。
+    /// この関数の実行後はオブジェクトの画像が破棄されます。
+    ///
+    /// # Arguments
+    ///
+    /// - `index`：個別オブジェクトのインデックス。0から始まる連番で指定します。
+    /// - `num`：個別オブジェクトの総数。1以上の値を指定します。
+    /// - `offset`：個別オブジェクトの描画時間のオフセット（秒単位）。
+    pub fn exec_multi_object(
+        &mut self,
+        index: usize,
+        num: usize,
+        offset: f64,
+    ) -> FilterProcResult<()> {
+        let inner = unsafe { &*self.inner };
+        unsafe { (inner.exec_multi_object)(index as i32, num as i32, offset) };
+        Ok(())
+    }
+
     /// 定義済みのD3Dの出力ブレンドのリソースのポインタを取得する。
     pub fn get_blend_state(
         &mut self,

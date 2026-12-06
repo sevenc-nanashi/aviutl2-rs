@@ -261,6 +261,16 @@ enum FilterConfigField {
         default: either::Either<i32, syn::ExprPath>,
         items: either::Either<Vec<String>, syn::TypePath>,
     },
+    Font {
+        id: String,
+        name: String,
+        default: Option<syn::Expr>,
+    },
+    Figure {
+        id: String,
+        name: String,
+        default: Option<syn::Expr>,
+    },
     File {
         id: String,
         name: String,
@@ -498,8 +508,14 @@ fn impl_to_config_items(fields: &[FilterConfigField]) -> proc_macro2::TokenStrea
                 }
             }
             FilterConfigField::ColorList {
-                name, default, max_count, use_undefined, use_position,
-                fixed_color_num, use_alpha_channel, ..
+                name,
+                default,
+                max_count,
+                use_undefined,
+                use_position,
+                fixed_color_num,
+                use_alpha_channel,
+                ..
             } => quote::quote! {
                 ::aviutl2::filter::FilterConfigItem::ColorList(
                     ::aviutl2::filter::FilterConfigColorList {
@@ -551,6 +567,34 @@ fn impl_to_config_items(fields: &[FilterConfigField]) -> proc_macro2::TokenStrea
                             name: #name.to_string(),
                             value: #default,
                             items: #items,
+                        }
+                    )
+                }
+            }
+            FilterConfigField::Font { name, default, .. } => {
+                let value = default.as_ref().map_or_else(
+                    || quote::quote! { ::std::string::String::new() },
+                    |expr| quote::quote! { (#expr).to_string() },
+                );
+                quote::quote! {
+                    ::aviutl2::filter::FilterConfigItem::Font(
+                        ::aviutl2::filter::FilterConfigFont {
+                            name: #name.to_string(),
+                            value: #value,
+                        }
+                    )
+                }
+            }
+            FilterConfigField::Figure { name, default, .. } => {
+                let value = default.as_ref().map_or_else(
+                    || quote::quote! { ::std::string::String::new() },
+                    |expr| quote::quote! { (#expr).to_string() },
+                );
+                quote::quote! {
+                    ::aviutl2::filter::FilterConfigItem::Figure(
+                        ::aviutl2::filter::FilterConfigFigure {
+                            name: #name.to_string(),
+                            value: #value,
                         }
                     )
                 }
@@ -772,7 +816,13 @@ fn impl_to_config_items(fields: &[FilterConfigField]) -> proc_macro2::TokenStrea
                     let item_name = unsafe {
                         ::aviutl2::common::__load_wide_string(item)
                     };
-                    let ret = #callback(&mut edit_section, object_handle, effect_name, effect_index, item_name);
+                    let ret = #callback(
+                        &mut edit_section,
+                        object_handle,
+                        effect_name,
+                        effect_index,
+                        item_name
+                    );
                     #call_on_error
                 };
                 if *unwind {
@@ -965,6 +1015,20 @@ fn impl_from_filter_config(config_fields: &[FilterConfigField]) -> proc_macro2::
                     }
                 })
             }
+            FilterConfigField::Font { id, .. } | FilterConfigField::Figure { id, .. } => {
+                let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
+                let variant = if matches!(f, FilterConfigField::Font { .. }) {
+                    quote::quote! { Font }
+                } else {
+                    quote::quote! { Figure }
+                };
+                Some(quote::quote! {
+                    #id_ident: match items[#i] {
+                        ::aviutl2::filter::FilterConfigItem::#variant(ref item) => item.value.clone(),
+                        _ => panic!(concat!("expected ", stringify!(#variant), " at index {}"), #i),
+                    }
+                })
+            }
             FilterConfigField::File { id, .. } => {
                 let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
                 Some(quote::quote! {
@@ -1108,7 +1172,9 @@ fn impl_default(fields: &[FilterConfigField]) -> proc_macro2::TokenStream {
                     <#value_type as ::aviutl2::filter::FilterConfigDataHandleType>::__new_owned_data(#value)
             })
         }
-        FilterConfigField::String { id, default, .. } => {
+        FilterConfigField::String { id, default, .. }
+        | FilterConfigField::Font { id, default, .. }
+        | FilterConfigField::Figure { id, default, .. } => {
             let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
             let value = if let Some(expr) = default {
                 quote::quote! { (#expr).to_string() }
@@ -1197,6 +1263,8 @@ static PRIMARY_FIELDS: &[&str] = &[
     "checksection",
     "color",
     "select",
+    "font",
+    "figure",
     "file",
     "string",
     "text",
@@ -1213,6 +1281,8 @@ static RECOGNIZED_FIELDS: &[&str] = &[
     "checksection",
     "color",
     "select",
+    "font",
+    "figure",
     "file",
     "string",
     "text",
@@ -1346,6 +1416,7 @@ fn parse_primary_filter_config_field(
         "color" => filter_config_field_color(field, recognized_attr),
         "color_list" => filter_config_field_color_list(field, recognized_attr),
         "select" => filter_config_field_select(field, recognized_attr),
+        "font" | "figure" => filter_config_field_font_or_figure(field, recognized_attr),
         "file" => filter_config_field_file(field, recognized_attr),
         "string" => filter_config_field_string(field, recognized_attr),
         "text" => filter_config_field_text(field, recognized_attr),
@@ -1412,6 +1483,8 @@ fn filter_config_field_name(field: &FilterConfigField) -> Option<&str> {
         | FilterConfigField::Color { name, .. }
         | FilterConfigField::ColorList { name, .. }
         | FilterConfigField::Select { name, .. }
+        | FilterConfigField::Font { name, .. }
+        | FilterConfigField::Figure { name, .. }
         | FilterConfigField::File { name, .. }
         | FilterConfigField::String { name, .. }
         | FilterConfigField::Text { name, .. }
@@ -1434,6 +1507,8 @@ fn filter_config_field_can_be_hidden(field: &FilterConfigField) -> bool {
             | FilterConfigField::Color { .. }
             | FilterConfigField::ColorList { .. }
             | FilterConfigField::Select { .. }
+            | FilterConfigField::Font { .. }
+            | FilterConfigField::Figure { .. }
             | FilterConfigField::File { .. }
             | FilterConfigField::String { .. }
             | FilterConfigField::Text { .. }
@@ -1450,6 +1525,8 @@ fn filter_config_condition_source(field: &FilterConfigField) -> Option<(&str, &s
         FilterConfigField::Track { id, name, .. }
         | FilterConfigField::Color { id, name, .. }
         | FilterConfigField::ColorList { id, name, .. }
+        | FilterConfigField::Font { id, name, .. }
+        | FilterConfigField::Figure { id, name, .. }
         | FilterConfigField::String { id, name, .. }
         | FilterConfigField::Text { id, name, .. }
         | FilterConfigField::Data { id, name, .. }
@@ -2165,6 +2242,39 @@ fn filter_config_field_select(
         default,
         items,
     })
+}
+
+fn filter_config_field_font_or_figure(
+    field: &syn::Field,
+    attr: &syn::Attribute,
+) -> Result<FilterConfigField, syn::Error> {
+    let mut name = None;
+    let mut salt = None;
+    let mut default = None;
+
+    if !matches!(attr.meta, syn::Meta::Path(_)) {
+        attr.parse_nested_meta(|m| {
+            if m.path.is_ident("name") {
+                name = Some(m.value()?.parse::<syn::LitStr>()?.value());
+            } else if m.path.is_ident("salt") {
+                salt = Some(m.value()?.parse::<syn::LitStr>()?.value());
+            } else if m.path.is_ident("default") {
+                default = Some(m.value()?.parse::<syn::Expr>()?);
+            } else {
+                return Err(m.error("Unknown attribute for font or figure"));
+            }
+            Ok(())
+        })?;
+    }
+
+    let ident = field.ident.as_ref().unwrap();
+    let name = with_salt(name, salt, ident);
+    let id = ident.to_string();
+    if attr.path().is_ident("font") {
+        Ok(FilterConfigField::Font { id, name, default })
+    } else {
+        Ok(FilterConfigField::Figure { id, name, default })
+    }
 }
 
 fn filter_config_field_file(

@@ -1327,6 +1327,18 @@ impl ReadSection {
         ))
     }
 
+    /// エフェクトを保持しているオブジェクトを取得する。
+    pub fn get_object_handle(&self, effect: EffectHandle) -> EditSectionResult<ObjectHandle> {
+        self.ensure_effect_exists(effect)?;
+        let object_handle = unsafe { ((*self.internal).get_object_handle)(effect.internal) };
+        if object_handle.is_null() {
+            return Err(EditSectionError::ApiCallFailed);
+        }
+        Ok(ObjectHandle {
+            internal: object_handle,
+        })
+    }
+
     /// マークされているフレームの一覧を取得する。
     pub fn get_mark_frame_list(&self) -> EditSectionResult<Vec<usize>> {
         let num_frames = unsafe { ((*self.internal).get_mark_frame_list)(std::ptr::null_mut(), 0) };

@@ -39,6 +39,23 @@ pub trait __FilterConfigFieldNames {
 }
 
 /// `#[filter_config_items]` マクロで作成した構造体のフィールドから設定名を取得する。
+///
+/// # Example
+///
+/// ```rust
+/// #[aviutl2::filter::filter_config_items]
+/// struct MyFilterConfig {
+///     #[track(name = "MyTrack", range = 0.0..=100.0, step = 1.0)]
+///     my_track: f64,
+///     #[check(name = "MyCheck")]
+///     my_check: bool,
+/// }
+///
+/// # fn main() {
+/// let track_name = aviutl2::filter_config_field_name!(MyFilterConfig, my_track);
+/// assert_eq!(track_name, "MyTrack");
+/// # }
+/// ```
 #[macro_export]
 macro_rules! filter_config_field_name {
     ($struct_name:ident, $field_name:ident) => {
@@ -74,6 +91,10 @@ pub enum FilterConfigItem {
     ColorList(FilterConfigColorList),
     /// 選択リスト。
     Select(FilterConfigSelect),
+    /// フォント選択。
+    Font(FilterConfigFont),
+    /// 図形選択。
+    Figure(FilterConfigFigure),
     /// ファイル選択。
     File(FilterConfigFile),
     /// 文字列。
@@ -108,6 +129,8 @@ pub(crate) enum FilterConfigItemValue {
     Color(FilterConfigColorValue),
     ColorList(Vec<FilterConfigColorListValue>),
     Select(i32),
+    Font(String),
+    Figure(String),
     File(String),
     String(String),
     Text(String),
@@ -136,6 +159,8 @@ impl FilterConfigItem {
             FilterConfigItem::Color(item) => &item.name,
             FilterConfigItem::ColorList(item) => &item.name,
             FilterConfigItem::Select(item) => &item.name,
+            FilterConfigItem::Font(item) => &item.name,
+            FilterConfigItem::Figure(item) => &item.name,
             FilterConfigItem::File(item) => &item.name,
             FilterConfigItem::String(item) => &item.name,
             FilterConfigItem::Text(item) => &item.name,
@@ -208,6 +233,20 @@ impl FilterConfigItem {
                     },
                 }
             }
+            FilterConfigItem::Font(item) => aviutl2_sys::filter2::FILTER_ITEM {
+                font: aviutl2_sys::filter2::FILTER_ITEM_FONT {
+                    r#type: leak_manager.leak_as_wide_string("font"),
+                    name: leak_manager.leak_as_wide_string(&item.name),
+                    value: leak_manager.leak_as_wide_string(&item.value),
+                },
+            },
+            FilterConfigItem::Figure(item) => aviutl2_sys::filter2::FILTER_ITEM {
+                figure: aviutl2_sys::filter2::FILTER_ITEM_FIGURE {
+                    r#type: leak_manager.leak_as_wide_string("figure"),
+                    name: leak_manager.leak_as_wide_string(&item.name),
+                    value: leak_manager.leak_as_wide_string(&item.value),
+                },
+            },
             FilterConfigItem::File(item) => {
                 let raw_filters = crate::common::format_file_filters(&item.filters);
                 aviutl2_sys::filter2::FILTER_ITEM {
@@ -379,6 +418,14 @@ impl FilterConfigItem {
                 let raw_select = unsafe { &(*raw).select };
                 FilterConfigItemValue::Select(raw_select.value)
             }
+            "font" => {
+                let value = unsafe { crate::common::load_wide_string((*raw).font.value) };
+                FilterConfigItemValue::Font(value)
+            }
+            "figure" => {
+                let value = unsafe { crate::common::load_wide_string((*raw).figure.value) };
+                FilterConfigItemValue::Figure(value)
+            }
             "file" => {
                 let raw_file = unsafe { &(*raw).file };
                 let value = unsafe { crate::common::load_wide_string(raw_file.value) };
@@ -444,6 +491,8 @@ impl FilterConfigItem {
                 item.value != v
             }
             (FilterConfigItem::Select(item), FilterConfigItemValue::Select(v)) => item.value != v,
+            (FilterConfigItem::Font(item), FilterConfigItemValue::Font(v)) => item.value != v,
+            (FilterConfigItem::Figure(item), FilterConfigItemValue::Figure(v)) => item.value != v,
             (FilterConfigItem::File(item), FilterConfigItemValue::File(v)) => item.value != v,
             (FilterConfigItem::String(item), FilterConfigItemValue::String(v)) => item.value != v,
             (FilterConfigItem::Text(item), FilterConfigItemValue::Text(v)) => item.value != v,
@@ -503,6 +552,12 @@ impl FilterConfigItem {
                 item.value = v;
             }
             (FilterConfigItem::Select(item), FilterConfigItemValue::Select(v)) => {
+                item.value = v;
+            }
+            (FilterConfigItem::Font(item), FilterConfigItemValue::Font(v)) => {
+                item.value = v;
+            }
+            (FilterConfigItem::Figure(item), FilterConfigItemValue::Figure(v)) => {
                 item.value = v;
             }
             (FilterConfigItem::File(item), FilterConfigItemValue::File(v)) => {
@@ -846,6 +901,24 @@ pub trait FilterConfigSelectItems {
 
 #[doc(inline)]
 pub use aviutl2_macros::FilterConfigSelectItems;
+
+/// フォント選択。
+#[derive(Debug, Clone)]
+pub struct FilterConfigFont {
+    /// 設定名。
+    pub name: String,
+    /// フォント名。
+    pub value: String,
+}
+
+/// 図形選択。
+#[derive(Debug, Clone)]
+pub struct FilterConfigFigure {
+    /// 設定名。
+    pub name: String,
+    /// 図形名。
+    pub value: String,
+}
 
 /// ファイル選択。
 #[derive(Debug, Clone)]

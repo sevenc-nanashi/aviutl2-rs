@@ -123,30 +123,24 @@ impl FilterPlugin for RandomColorFilter {
             }
             Shape::Triangle => {
                 if let Some(mut anchor) = video.anchor() {
-                    anchor.set_anchor_move_point(
-                        0,
-                        triangle_tip,
-                        Default::default(),
-                        |items, anchor| {
-                            let config: FilterConfig = items.to_struct();
-                            let half_width = config.width as f32 * 0.5;
-                            let half_height = config.height as f32 * 0.5;
-                            anchor.set_filter_item_track_value(
-                                aviutl2::filter_config_field_name!(FilterConfig, triangle_tip_x),
-                                0,
-                                anchor.x.clamp(-half_width, half_width),
-                            );
-                            anchor.set_filter_item_track_value(
-                                aviutl2::filter_config_field_name!(
-                                    FilterConfig,
-                                    triangle_tip_y_offset
-                                ),
-                                0,
-                                anchor.y.clamp(-half_height, half_height) + half_height,
-                            );
-                            Ok(())
-                        },
-                    );
+                    let flag = aviutl2::bitflag!(aviutl2::filter::AnchorFlag { snap: true });
+                    anchor.set_anchor_target(&[[0.0, -height / 2.0, 0.0]], flag);
+                    anchor.set_anchor_move_point(0, triangle_tip, flag, |items, anchor| {
+                        let config: FilterConfig = items.to_struct();
+                        let half_width = config.width as f32 * 0.5;
+                        let half_height = config.height as f32 * 0.5;
+                        anchor.set_filter_item_track_value(
+                            aviutl2::filter_config_field_name!(FilterConfig, triangle_tip_x),
+                            0,
+                            anchor.x.clamp(-half_width, half_width),
+                        );
+                        anchor.set_filter_item_track_value(
+                            aviutl2::filter_config_field_name!(FilterConfig, triangle_tip_y_offset),
+                            0,
+                            anchor.y.clamp(-half_height, half_height) + half_height,
+                        );
+                        Ok(())
+                    });
                     for x in [-(width as f32) * 0.5, width as f32 * 0.5] {
                         anchor.set_anchor_line(
                             triangle_tip,

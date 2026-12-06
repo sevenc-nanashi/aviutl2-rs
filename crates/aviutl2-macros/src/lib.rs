@@ -181,6 +181,34 @@ mod utils;
 /// - 値の型は`default`が`items`のインデックスの場合は`usize`、
 ///   `default`がenumのVariantの場合はそのenumである必要があります。
 ///
+/// ## `font`
+///
+/// ```rust
+/// # #[aviutl2_macros::filter_config_items]
+/// # struct S {
+/// #[font(name = "フォント", default = "MS UI Gothic")]
+/// font: String,
+/// # }
+/// ```
+///
+/// - `name`: 項目名。省略した場合、フィールド名が使用されます。
+/// - `default`: フォント名の初期値。省略した場合、空文字列になります。
+/// - フィールドの型は`String`である必要があります。
+///
+/// ## `figure`
+///
+/// ```rust
+/// # #[aviutl2_macros::filter_config_items]
+/// # struct S {
+/// #[figure(name = "図形", default = "三角形")]
+/// figure: String,
+/// # }
+/// ```
+///
+/// - `name`: 項目名。省略した場合、フィールド名が使用されます。
+/// - `default`: 図形名の初期値。省略した場合、空文字列になります。
+/// - フィールドの型は`String`である必要があります。
+///
 /// ## `string`
 ///
 /// ```rust
