@@ -15,6 +15,8 @@ enum Shape {
     Ellipse,
     #[item(name = "Triangle")]
     Triangle,
+    #[item(name = "Figure")]
+    Figure,
 }
 
 #[aviutl2::filter::filter_config_items]
@@ -37,6 +39,10 @@ struct FilterConfig {
     #[track(name = "Triangle Tip Y Offset", range = 0..=4096, step = 0.1, default = 0)]
     #[hide(shape != Shape::Triangle)]
     triangle_tip_y_offset: f32,
+
+    #[figure(name = "Figure", default = "星形")]
+    #[hide(shape != Shape::Figure)]
+    figure: String,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -124,7 +130,7 @@ impl FilterPlugin for RandomColorFilter {
             Shape::Triangle => {
                 if let Some(mut anchor) = video.anchor() {
                     let flag = aviutl2::bitflag!(aviutl2::filter::AnchorFlag { snap: true });
-                    anchor.set_anchor_target(&[[0.0, -height / 2.0, 0.0]], flag);
+                    anchor.set_anchor_target(&[[0.0, -(height as f32) / 2.0, 0.0]], flag);
                     anchor.set_anchor_move_point(0, triangle_tip, flag, |items, anchor| {
                         let config: FilterConfig = items.to_struct();
                         let half_width = config.width as f32 * 0.5;
@@ -224,6 +230,30 @@ impl FilterPlugin for RandomColorFilter {
                     &resource,
                     &aviutl2::filter::VertexList::TriangleColor(vertices),
                     Some(&resource),
+                )?;
+            }
+            Shape::Figure => {
+                let size_str = config.width.max(config.height).to_string();
+                video.exec_effect(
+                    "図形",
+                    [
+                        ("図形の種類", config.figure.as_str()),
+                        ("サイズ", &size_str),
+                        (
+                            "色",
+                            &format!("{:02X}{:02X}{:02X}", color.r, color.g, color.b),
+                        ),
+                    ],
+                    &resource,
+                )?;
+                video.exec_effect(
+                    "リサイズ",
+                    [
+                        ("ピクセル数でサイズ指定", "1"),
+                        ("X", &config.width.to_string()),
+                        ("Y", &config.height.to_string()),
+                    ],
+                    &resource,
                 )?;
             }
         }

@@ -1531,25 +1531,20 @@ impl<U: super::FilterUserdata> FilterProcVideo<U> {
     /// # Note
     ///
     /// 標準リソースが対象の場合も現在のオブジェクトの画像パラメータが参照・更新されます。
-    pub fn exec_effect<'a, C, K, V>(
+    pub fn exec_effect<'a>(
         &mut self,
         effect_name: &str,
-        param: C,
+        param: impl IntoIterator<Item = (&'a str, &'a str)>,
         resource: &ImageResource,
-    ) -> FilterProcResult<()>
-    where
-        C: IntoIterator<Item = (&'a K, &'a V)>,
-        K: AsRef<str> + 'a,
-        V: AsRef<str> + 'a,
-    {
+    ) -> FilterProcResult<()> {
         let inner = unsafe { &*self.inner };
         let effect_name = crate::common::CWString::new(effect_name)?;
         let resource = crate::common::CWString::new(&resource.to_string())?;
         let mut param_key_cwstrs = vec![];
         let mut param_value_cstrs = vec![];
         for (key, value) in param {
-            param_key_cwstrs.push(crate::common::CWString::new(key.as_ref())?);
-            param_value_cstrs.push(std::ffi::CString::new(value.as_ref())?);
+            param_key_cwstrs.push(crate::common::CWString::new(key)?);
+            param_value_cstrs.push(std::ffi::CString::new(value)?);
         }
 
         let mut params = param_key_cwstrs

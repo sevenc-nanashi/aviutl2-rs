@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-（なし）
+- **Breaking**: 最小サポートを2.1.21に引き上げ
+- **Breaking**: `exec_effect`のparamの型を`&str`に固定
 
 ### デモプラグイン
 
