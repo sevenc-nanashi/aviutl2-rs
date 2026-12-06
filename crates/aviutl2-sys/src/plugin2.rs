@@ -879,6 +879,11 @@ pub struct EDIT_SECTION {
     /// 戻り値 : 取得出来た場合はtrue
     pub get_effect_type_flag:
         unsafe extern "C" fn(effect: EFFECT_HANDLE, r#type: *mut i32, flag: *mut i32) -> bool,
+
+    /// 指定エフェクトを保持しているオブジェクトのハンドルを取得します
+    /// effect : エフェクトのハンドル
+    /// 戻り値 : オブジェクトのハンドル (取得出来ない場合はnullptrを返却)
+    pub get_object_handle: unsafe extern "C" fn(effect: EFFECT_HANDLE) -> OBJECT_HANDLE,
 }
 
 /// 編集ハンドル構造体
@@ -1226,13 +1231,13 @@ impl EDIT_HANDLE {
     /// メディア出力
     pub const EFFECT_TYPE_OUTPUT: i32 = 5;
     /// エフェクトフラグ ※今後追加される可能性があります
-    /// 画像をサポート
+    /// 画像フィルタの適用をサポート
     pub const EFFECT_FLAG_VIDEO: i32 = 1;
-    /// 音声をサポート
+    /// 音声フィルタの適用をサポート
     pub const EFFECT_FLAG_AUDIO: i32 = 2;
     /// フィルタオブジェクトをサポート
     pub const EFFECT_FLAG_FILTER: i32 = 4;
-    /// カメラ効果をサポート
+    /// カメラ効果の適用をサポート
     pub const EFFECT_FLAG_CAMERA: i32 = 8;
     /// 編集中
     pub const EDIT_STATE_EDIT: i32 = 0;

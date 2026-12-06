@@ -52,10 +52,6 @@ url = "https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-windows-
 version = "0.10.2"
 backend = "cargo:aviutl2-cli"
 
-[[tools."cargo:cargo-about"]]
-version = "0.9.0"
-backend = "cargo:cargo-about"
-
 [[tools."cargo:cargo-edit"]]
 version = "0.13.13"
 backend = "cargo:cargo-edit"
@@ -67,6 +63,10 @@ backend = "cargo:hk"
 [[tools."github:EmbarkStudios/cargo-about"]]
 version = "0.9.1"
 backend = "github:EmbarkStudios/cargo-about"
+unsupported_platforms = [
+    "macos-x64",
+    "macos-x64-baseline",
+]
 
 [tools."github:EmbarkStudios/cargo-about"."platforms.linux-arm64"]
 checksum = "sha256:d13ff19fedb566f859831c0b71c22120e7c598c7753d5f1018dd7353c6ced02a"
@@ -228,5 +228,60 @@ url_api = "https://api.github.com/repos/apple/pkl/releases/assets/470498222"
 version = "4.0.6"
 backend = "core:ruby"
 
+[tools.ruby.options]
+compile = "false"
+precompiled_url = "jdx/ruby"
+ruby_build_repo = "https://github.com/rbenv/ruby-build.git"
+ruby_install = "false"
+
+[tools.ruby."platforms.linux-arm64"]
+checksum = "sha256:ede5f43374d97b4650b52008a3c9dd9dd7c5d1386aa4315163e18790e73693de"
+url = "https://github.com/jdx/ruby/releases/download/4.0.6-3/ruby-4.0.6.arm64_linux.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.linux-arm64-musl"]
+checksum = "sha256:837d299e8f7ddf2be31a229a7a7e019d354979825117989acb3b32b1a9be262a"
+url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.6.tar.gz"
+
+[tools.ruby."platforms.linux-x64"]
+checksum = "sha256:f58ca990209fa5e61eed888d2eb6fe34fc293182749ad1ffd5de5504239b561a"
+url = "https://github.com/jdx/ruby/releases/download/4.0.6-3/ruby-4.0.6.x86_64_linux.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.linux-x64-baseline"]
+checksum = "sha256:f58ca990209fa5e61eed888d2eb6fe34fc293182749ad1ffd5de5504239b561a"
+url = "https://github.com/jdx/ruby/releases/download/4.0.6-3/ruby-4.0.6.x86_64_linux.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.linux-x64-musl"]
+checksum = "sha256:837d299e8f7ddf2be31a229a7a7e019d354979825117989acb3b32b1a9be262a"
+url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.6.tar.gz"
+
+[tools.ruby."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:837d299e8f7ddf2be31a229a7a7e019d354979825117989acb3b32b1a9be262a"
+url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.6.tar.gz"
+
+[tools.ruby."platforms.macos-arm64"]
+checksum = "sha256:6e8506e5ad3bb07ec48537c3b6dadc35e0302f054330df8c6f815e3ee6d1c6aa"
+url = "https://github.com/jdx/ruby/releases/download/4.0.6-3/ruby-4.0.6.macos.tar.gz"
+provenance = "github-attestations"
+
+[tools.ruby."platforms.macos-x64"]
+checksum = "sha256:837d299e8f7ddf2be31a229a7a7e019d354979825117989acb3b32b1a9be262a"
+url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.6.tar.gz"
+
+[tools.ruby."platforms.macos-x64-baseline"]
+checksum = "sha256:837d299e8f7ddf2be31a229a7a7e019d354979825117989acb3b32b1a9be262a"
+url = "https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.6.tar.gz"
+
+[[tools.ruby]]
+version = "4.0.6"
+backend = "core:ruby"
+
 [tools.ruby."platforms.windows-x64"]
-checksum = "blake3:a9a63603e9ce11ec446371d7ddad8c38325415db0c66cc1f1e9877ba6c3c708d"
+checksum = "sha256:328d7a86bea2f4c432783025050c9ffa1c36fcfc54ebccc466b63450ec3af223"
+url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.6-1/rubyinstaller-4.0.6-1-x64.7z"
+
+[tools.ruby."platforms.windows-x64-baseline"]
+checksum = "sha256:328d7a86bea2f4c432783025050c9ffa1c36fcfc54ebccc466b63450ec3af223"
+url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-4.0.6-1/rubyinstaller-4.0.6-1-x64.7z"

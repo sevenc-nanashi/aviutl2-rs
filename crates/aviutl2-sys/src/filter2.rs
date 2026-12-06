@@ -25,6 +25,8 @@ pub union FILTER_ITEM {
     /// 可変長の値配列を除いた色リスト項目のヘッダー。
     pub color_list: FILTER_ITEM_COLOR_LIST<0>,
     pub select: FILTER_ITEM_SELECT,
+    pub font: FILTER_ITEM_FONT,
+    pub figure: FILTER_ITEM_FIGURE,
     pub file: FILTER_ITEM_FILE,
     pub data: FILTER_ITEM_DATA,
     pub group: FILTER_ITEM_GROUP,
@@ -189,6 +191,30 @@ pub struct FILTER_ITEM_SELECT_ITEM {
     pub name: LPCWSTR,
     /// 選択肢の値
     pub value: i32,
+}
+
+/// フォント選択項目構造体
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct FILTER_ITEM_FONT {
+    /// 設定の種別（`L"font"`）
+    pub r#type: LPCWSTR,
+    /// 設定名
+    pub name: LPCWSTR,
+    /// 設定値 (フィルタ処理の呼び出し時に現在の値のポインタに更新されます)
+    pub value: LPCWSTR,
+}
+
+/// 図形選択項目構造体
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct FILTER_ITEM_FIGURE {
+    /// 設定の種別（`L"figure"`）
+    pub r#type: LPCWSTR,
+    /// 設定名
+    pub name: LPCWSTR,
+    /// 設定値 (フィルタ処理の呼び出し時に現在の値のポインタに更新されます)
+    pub value: LPCWSTR,
 }
 
 /// ファイル選択項目構造体
@@ -852,6 +878,12 @@ pub struct ANCHOR_HANDLE {
     /// color : アンカーの色
     pub set_anchor_point_color:
         unsafe extern "C" fn(x: f32, y: f32, z: f32, flag: i32, color: PIXEL_RGBA),
+
+    /// アンカーのスナップの対象先の座標を設定する
+    /// pos_list : スナップの対象先の座標のリストへのポインタ
+    /// pos_num : スナップの対象先の座標の数
+    /// flag : アンカーのフラグ (ANCHOR_HANDLE::FLAG_XXX)
+    pub set_anchor_target: unsafe extern "C" fn(pos_list: *mut DxmFloat3, pos_num: i32, flag: i32),
 }
 
 impl ANCHOR_HANDLE {
@@ -859,6 +891,8 @@ impl ANCHOR_HANDLE {
     pub const FLAG_SCREEN_POSITION: i32 = 1;
     /// 小さいアンカーポイントにする ※移動アンカーポイント用
     pub const FLAG_SMALL_POINT: i32 = 2;
+    /// アンカー移動時にスナップさせます ※set_anchor_target()で設定した座標にスナップします
+    pub const FLAG_SNAP: i32 = 4;
 }
 
 /// 画像フィルタ処理用構造体
@@ -1401,12 +1435,28 @@ pub struct FILTER_PROC_VIDEO {
     /// アンカー操作ハンドル
     /// アンカーが設定出来ない場合はnullptrが設定されます
     pub anchor: *mut ANCHOR_HANDLE,
+
+    /// 現在のオブジェクトを個別オブジェクトとして描画します
+    /// 個別オブジェクトの数だけインデックスを増やしながら呼び出す必要があります
+    /// 関数の実行後は現在のオブジェクトの画像が破棄されます
+    /// index : 描画する個別オブジェクトのインデックス
+    /// num : 描画する個別オブジェクトの数
+    /// offset : 描画する個別オブジェクトの基準時間のオフセット(秒)
+    pub exec_multi_object: unsafe extern "C" fn(index: i32, num: i32, offset: f64),
 }
 
 /// DirectXMathのXMMATRIX構造体の互換構造体
 #[repr(C, align(16))]
 pub struct DxmMatrix {
     pub m: [[f32; 4]; 4],
+}
+
+/// DirectXMathのXMFLOAT3構造体の互換構造体
+#[repr(C)]
+pub struct DxmFloat3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
 }
 
 /// 音声フィルタ処理用構造体
