@@ -28,30 +28,48 @@ impl ::aviutl2::filter::FilterConfigItems for Config {
         return vec![
             ::aviutl2::filter::FilterConfigItem::Color(::aviutl2::filter::FilterConfigColor {
                 name: "IntColor".to_string(),
-                value: 16711935u32.into(),
+                value: Some(::aviutl2::filter::FilterConfigColorValue(16711935u32)),
+                flag: ::aviutl2::bitflag!(::aviutl2::filter::FilterConfigColorFlag {
+                    use_undefined: false,
+                    use_alpha_channel: false,
+                }),
             }),
             ::aviutl2::filter::FilterConfigItem::Color(::aviutl2::filter::FilterConfigColor {
                 name: "StrColor".to_string(),
-                value: 65280u32.into(),
+                value: Some(::aviutl2::filter::FilterConfigColorValue(65280u32)),
+                flag: ::aviutl2::bitflag!(::aviutl2::filter::FilterConfigColorFlag {
+                    use_undefined: false,
+                    use_alpha_channel: false,
+                }),
             }),
             ::aviutl2::filter::FilterConfigItem::Color(::aviutl2::filter::FilterConfigColor {
                 name: "TupleColor".to_string(),
-                value: 16711680u32.into(),
+                value: Some(::aviutl2::filter::FilterConfigColorValue(16711680u32)),
+                flag: ::aviutl2::bitflag!(::aviutl2::filter::FilterConfigColorFlag {
+                    use_undefined: false,
+                    use_alpha_channel: false,
+                }),
             }),
         ];
     }
     fn from_config_items(items: &[::aviutl2::filter::FilterConfigItem]) -> Self {
         Self {
             int_color: match items[0usize] {
-                ::aviutl2::filter::FilterConfigItem::Color(ref color) => color.value.into(),
+                ::aviutl2::filter::FilterConfigItem::Color(ref color) => {
+                    color.value.expect("expected a defined color").into()
+                }
                 _ => panic!("expected Color at index {}", 0usize),
             },
             str_color: match items[1usize] {
-                ::aviutl2::filter::FilterConfigItem::Color(ref color) => color.value.into(),
+                ::aviutl2::filter::FilterConfigItem::Color(ref color) => {
+                    color.value.expect("expected a defined color").into()
+                }
                 _ => panic!("expected Color at index {}", 1usize),
             },
             tuple_color: match items[2usize] {
-                ::aviutl2::filter::FilterConfigItem::Color(ref color) => color.value.into(),
+                ::aviutl2::filter::FilterConfigItem::Color(ref color) => {
+                    color.value.expect("expected a defined color").into()
+                }
                 _ => panic!("expected Color at index {}", 2usize),
             },
         }
@@ -61,9 +79,9 @@ impl ::aviutl2::filter::FilterConfigItems for Config {
 impl ::std::default::Default for Config {
     fn default() -> Self {
         Self {
-            int_color: 16711935u32.into(),
-            str_color: 65280u32.into(),
-            tuple_color: 16711680u32.into(),
+            int_color: ::aviutl2::filter::FilterConfigColorValue(16711935u32).into(),
+            str_color: ::aviutl2::filter::FilterConfigColorValue(65280u32).into(),
+            tuple_color: ::aviutl2::filter::FilterConfigColorValue(16711680u32).into(),
         }
     }
 }

@@ -77,6 +77,40 @@ impl From<&aviutl2_sys::filter2::OBJECT_IMAGE_PARAM> for ObjectImageParam {
     }
 }
 
+/// カメラ制御のパラメータ。
+#[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
+pub struct CameraParam {
+    /// 座標。
+    pub pos: [f32; 3],
+    /// 目標座標。
+    pub target: [f32; 3],
+    /// 焦点座標。
+    pub focus: [f32; 3],
+    /// 上方向への単位ベクトル。
+    pub up: [f32; 3],
+    /// 傾き。
+    pub angle: f32,
+    /// スクリーンまでの距離。
+    pub distance: f32,
+    /// 深度ボケの強さ。
+    pub bokeh: f32,
+}
+
+impl From<aviutl2_sys::filter2::CAMERA_PARAM> for CameraParam {
+    fn from(value: aviutl2_sys::filter2::CAMERA_PARAM) -> Self {
+        CameraParam {
+            pos: [value.pos.x, value.pos.y, value.pos.z],
+            target: [value.target.x, value.target.y, value.target.z],
+            focus: [value.focus.x, value.focus.y, value.focus.z],
+            up: [value.up.x, value.up.y, value.up.z],
+            angle: value.angle,
+            distance: value.distance,
+            bokeh: value.bokeh,
+        }
+    }
+}
+
 /// RGBAのピクセル。
 #[derive(
     Debug, Default, Clone, Copy, PartialEq, Eq, IntoBytes, FromBytes, Immutable, KnownLayout,
@@ -1639,6 +1673,23 @@ impl<U: super::FilterUserdata> FilterProcVideo<U> {
             None
         } else {
             Some(crate::generic::ObjectHandle::from(handle))
+        }
+    }
+
+    /// 現在のオブジェクトに適用されるカメラ制御のパラメータを取得する。
+    pub fn get_camera_control_param(&mut self) -> Option<CameraParam> {
+        let inner = unsafe { &*self.inner };
+        let mut param = std::mem::MaybeUninit::<aviutl2_sys::filter2::CAMERA_PARAM>::uninit();
+        if unsafe {
+            (inner.get_camera_param)(
+                param.as_mut_ptr(),
+                std::mem::size_of::<aviutl2_sys::filter2::CAMERA_PARAM>() as i32,
+            )
+        } {
+            let param = unsafe { param.assume_init() };
+            Some(CameraParam::from(param))
+        } else {
+            None
         }
     }
 

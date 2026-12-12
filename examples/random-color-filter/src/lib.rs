@@ -1,8 +1,8 @@
 use aviutl2::{
     AnyResult,
     filter::{
-        FilterConfigDataHandle, FilterConfigItemSliceExt, FilterConfigItems, FilterPlugin,
-        FilterPluginTable, FilterProcVideo, ImageResource,
+        FilterConfigColorValue, FilterConfigDataHandle, FilterConfigItemSliceExt,
+        FilterConfigItems, FilterPlugin, FilterPluginTable, FilterProcVideo, ImageResource,
     },
 };
 use rand::RngExt;
@@ -29,6 +29,14 @@ struct FilterConfig {
 
     #[select(name = "Shape", default = Shape::Rectangle, items = Shape)]
     shape: Shape,
+
+    #[color(
+        name = "Color Override",
+        default = None,
+        use_undefined = true,
+        use_alpha_channel = true
+    )]
+    color_override: Option<FilterConfigColorValue>,
 
     #[data]
     color: FilterConfigDataHandle<Color>,
@@ -106,7 +114,7 @@ impl FilterPlugin for RandomColorFilter {
         ];
         let color_handle = config.color.read();
 
-        let color = if !color_handle.initialized {
+        let mut color = if !color_handle.initialized {
             let mut rng = rand::rng();
             let mut color = *color_handle;
             color.r = rng.random_range(0..=255);
@@ -119,6 +127,12 @@ impl FilterPlugin for RandomColorFilter {
         } else {
             *color_handle
         };
+
+        if let Some(override_color) = config.color_override {
+            let alpha;
+            (color.r, color.g, color.b, alpha) = override_color.to_rgba();
+            video.param.alpha *= f32::from(alpha) / 255.0;
+        }
 
         let resource = ImageResource::Resource("random_color".to_string());
         let blank_image = vec![0u8; width as usize * height as usize * 4];

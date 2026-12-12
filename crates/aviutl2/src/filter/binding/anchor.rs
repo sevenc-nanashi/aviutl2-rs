@@ -273,7 +273,7 @@ impl<U: FilterUserdata> AnchorHandle<'_, U> {
     pub fn set_anchor_target(&mut self, position: &[[f32; 3]], flag: AnchorFlag) {
         let positions = position
             .iter()
-            .map(|p| aviutl2_sys::filter2::DxmFloat3 {
+            .map(|p| aviutl2_sys::filter2::VECTOR_XYZ {
                 x: p[0],
                 y: p[1],
                 z: p[2],
@@ -281,7 +281,7 @@ impl<U: FilterUserdata> AnchorHandle<'_, U> {
             .collect::<Vec<_>>();
         unsafe {
             (self.inner.set_anchor_target)(
-                positions.as_ptr() as *mut aviutl2_sys::filter2::DxmFloat3,
+                positions.as_ptr().cast_mut(),
                 positions.len() as _,
                 flag.to_bits(),
             );

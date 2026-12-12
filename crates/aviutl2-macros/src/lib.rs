@@ -99,13 +99,27 @@ mod utils;
 /// color_field2: aviutl2::filter::FilterConfigColorValue,
 /// #[color(name = "サンプルカラー3", default = (72, 176, 213))]
 /// color_field3: aviutl2::filter::FilterConfigColorValue,
+/// #[color(default = None, use_alpha_channel = true, use_undefined = true)]
+/// color_field4: Option<aviutl2::filter::FilterConfigColorValue>,
 /// # }
 /// ```
 ///
 /// - `name`: 色選択の名前。省略した場合、フィールド名が使用されます。
-/// - `default`: 色の初期値。`0xRRGGBB`形式の整数、`"#RRGGBB"`形式の文字列、または`(R, G, B)`形式のタプルで指定します。
+/// - `default`: 色の初期値。
+///   - アルファ値を使用しない場合は以下のフォーマットで指定できます：
+///     - `0xRRGGBB`形式の整数。
+///     - `"#RRGGBB"`形式の文字列。
+///     - `(R, G, B)`形式のタプル。
+///   - アルファ値を使用する場合は以下のフォーマットで指定できます：
+///     - `0xAARRGGBB`形式の整数。
+///     - `"#RRGGBB"`形式、あるいは`"#AARRGGBB"`形式の文字列。
+///     - `(R, G, B)`形式、あるいは`(R, G, B, A)`形式のタプル。
+/// - `use_undefined`: 未定義色を使用するかどうか。省略した場合、`false`になります。
+///   - `true`の場合、`default`は`None`を指定することができます。
+/// - `use_alpha_channel`: アルファ値を使用するかどうか。省略した場合、`false`になります。
 ///
-/// - 値の型は`From<aviutl2::filter::FilterConfigColorValue>`を実装している必要があります。
+/// - `use_undefined = false`の場合、値の型は`From<aviutl2::filter::FilterConfigColorValue>`を実装している必要があります。
+/// - `use_undefined = true`の場合は`From<Option<aviutl2::filter::FilterConfigColorValue>>`を実装している必要があります。
 ///
 /// ## `color_list`
 ///

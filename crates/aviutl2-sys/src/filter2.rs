@@ -102,12 +102,25 @@ pub struct FILTER_ITEM_CHECK_SECTION {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FILTER_ITEM_COLOR {
-    /// 設定の種別（`L"color"`）
+    /// 設定の種別（`L"color2"`）※以前の `L"color"` 種別も互換対応されます
     pub r#type: LPCWSTR,
     /// 設定名
     pub name: LPCWSTR,
     /// 設定値 (フィルタ処理の呼び出し時に現在の値に更新されます)
     pub value: FILTER_ITEM_COLOR_VALUE,
+    /// 設定のフラグ ([`FILTER_ITEM_COLOR_FLAG`])
+    pub flag: i32,
+    /// 色が未設定か？ (FLAG_USE_UNDEFINEDの場合はフィルタ処理の呼び出し時に更新されます)
+    pub is_undefined: bool,
+}
+
+pub struct FILTER_ITEM_COLOR_FLAG;
+
+impl FILTER_ITEM_COLOR_FLAG {
+    /// 未指定を利用するか？
+    pub const USE_UNDEFINED: i32 = 1;
+    /// アルファ値を利用するか？
+    pub const USE_ALPHA_CHANNEL: i32 = 8;
 }
 
 /// 設定値の色
@@ -115,7 +128,20 @@ pub struct FILTER_ITEM_COLOR {
 #[derive(Clone, Copy)]
 pub union FILTER_ITEM_COLOR_VALUE {
     pub code: u32,
-    pub bgrx: [u8; 4],
+    pub bgra: [u8; 4],
+}
+
+impl FILTER_ITEM_COLOR_VALUE {
+    pub const fn new(color: PIXEL_RGBA) -> Self {
+        Self {
+            bgra: [color.b, color.g, color.r, color.a],
+        }
+    }
+
+    pub fn get_color(&self) -> PIXEL_RGBA {
+        let [b, g, r, a] = unsafe { self.bgra };
+        PIXEL_RGBA { r, g, b, a }
+    }
 }
 
 /// 色リスト項目のフラグ
@@ -158,13 +184,13 @@ pub struct FILTER_ITEM_COLOR_LIST<const N: usize> {
 #[derive(Clone, Copy)]
 pub struct FILTER_ITEM_COLOR_LIST_VALUE {
     pub color: PIXEL_RGBA,
-    /// 下位31ビット: position (0〜10000)、最上位1ビット: isUndefined。
+    /// 下位31ビット: position (0〜10000)、最上位1ビット: is_undefined。
     pub position_and_is_undefined: u32,
 }
 
 impl FILTER_ITEM_COLOR_LIST_VALUE {
     /// 0.0〜100.0の値で位置を取得
-    pub fn getPosition(&self) -> f32 {
+    pub fn get_position(&self) -> f32 {
         (self.position_and_is_undefined & 0x7fff_ffff) as f32 / 100.0
     }
 }
@@ -883,7 +909,7 @@ pub struct ANCHOR_HANDLE {
     /// pos_list : スナップの対象先の座標のリストへのポインタ
     /// pos_num : スナップの対象先の座標の数
     /// flag : アンカーのフラグ (ANCHOR_HANDLE::FLAG_XXX)
-    pub set_anchor_target: unsafe extern "C" fn(pos_list: *mut DxmFloat3, pos_num: i32, flag: i32),
+    pub set_anchor_target: unsafe extern "C" fn(pos_list: *mut VECTOR_XYZ, pos_num: i32, flag: i32),
 }
 
 impl ANCHOR_HANDLE {
@@ -1443,6 +1469,12 @@ pub struct FILTER_PROC_VIDEO {
     /// num : 描画する個別オブジェクトの数
     /// offset : 描画する個別オブジェクトの基準時間のオフセット(秒)
     pub exec_multi_object: unsafe extern "C" fn(index: i32, num: i32, offset: f64),
+
+    /// 現在のオブジェクトに適用されるカメラ制御のパラメータを取得します
+    /// param : パラメータの格納先へのポインタ
+    /// param_size : パラメータの格納先のサイズ ※サイズ分のみ取得されます
+    /// 戻り値 : カメラ制御対象外の場合はfalse
+    pub get_camera_param: unsafe extern "C" fn(param: *mut CAMERA_PARAM, param_size: i32) -> bool,
 }
 
 /// DirectXMathのXMMATRIX構造体の互換構造体
@@ -1451,12 +1483,33 @@ pub struct DxmMatrix {
     pub m: [[f32; 4]; 4],
 }
 
-/// DirectXMathのXMFLOAT3構造体の互換構造体
+/// XYZ構造体
 #[repr(C)]
-pub struct DxmFloat3 {
+#[derive(Clone, Copy)]
+pub struct VECTOR_XYZ {
     pub x: f32,
     pub y: f32,
     pub z: f32,
+}
+
+/// カメラ制御のパラメータ構造体
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct CAMERA_PARAM {
+    /// カメラの座標
+    pub pos: VECTOR_XYZ,
+    /// カメラの目標座標
+    pub target: VECTOR_XYZ,
+    /// カメラの焦点座標 ※深度ぼけの焦点に利用
+    pub focus: VECTOR_XYZ,
+    /// カメラの上方向単位ベクトル
+    pub up: VECTOR_XYZ,
+    /// カメラの傾き
+    pub angle: f32,
+    /// カメラからスクリーンまでの距離
+    pub distance: f32,
+    /// カメラの深度ぼけの強さ
+    pub bokeh: f32,
 }
 
 /// 音声フィルタ処理用構造体

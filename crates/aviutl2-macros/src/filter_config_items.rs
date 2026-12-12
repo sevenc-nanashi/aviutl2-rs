@@ -243,7 +243,9 @@ enum FilterConfigField {
     Color {
         id: String,
         name: String,
-        default: u32,
+        default: Option<u32>,
+        use_undefined: bool,
+        use_alpha_channel: bool,
     },
     ColorList {
         id: String,
@@ -494,15 +496,22 @@ fn impl_to_config_items(fields: &[FilterConfigField]) -> proc_macro2::TokenStrea
                 }
             }
             FilterConfigField::Color {
-                id: _,
                 name,
                 default,
+                use_undefined,
+                use_alpha_channel,
+                ..
             } => {
+                let value = color_default(*default);
                 quote::quote! {
                     ::aviutl2::filter::FilterConfigItem::Color(
                         ::aviutl2::filter::FilterConfigColor {
                             name: #name.to_string(),
-                            value: #default.into(),
+                            value: #value,
+                            flag: ::aviutl2::bitflag!(::aviutl2::filter::FilterConfigColorFlag {
+                                use_undefined: #use_undefined,
+                                use_alpha_channel: #use_alpha_channel,
+                            }),
                         }
                     )
                 }
@@ -959,11 +968,16 @@ fn impl_from_filter_config(config_fields: &[FilterConfigField]) -> proc_macro2::
                     }
                 })
             }
-            FilterConfigField::Color { id, .. } => {
+            FilterConfigField::Color { id, use_undefined, .. } => {
                 let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
+                let value = if *use_undefined {
+                    quote::quote!(color.value.into())
+                } else {
+                    quote::quote!(color.value.expect("expected a defined color").into())
+                };
                 Some(quote::quote! {
                     #id_ident: match items[#i] {
-                        ::aviutl2::filter::FilterConfigItem::Color(ref color) => color.value.into(),
+                        ::aviutl2::filter::FilterConfigItem::Color(ref color) => #value,
                         _ => panic!("expected Color at index {}", #i),
                     }
                 })
@@ -1119,11 +1133,16 @@ fn impl_default(fields: &[FilterConfigField]) -> proc_macro2::TokenStream {
                 #id_ident: #default
             })
         }
-        FilterConfigField::Color { id, default, .. } => {
+        FilterConfigField::Color { id, default, use_undefined, .. } => {
             let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
-            Some(quote::quote! {
-                #id_ident: #default.into()
-            })
+            let value = if *use_undefined {
+                let value = color_default(*default);
+                quote::quote!(#value.into())
+            } else {
+                let code = default.expect("expected a defined color");
+                quote::quote!(::aviutl2::filter::FilterConfigColorValue(#code).into())
+            };
+            Some(quote::quote!(#id_ident: #value))
         }
         FilterConfigField::ColorList { id, default, .. } => {
             let id_ident = syn::Ident::new(id, proc_macro2::Span::call_site());
@@ -2041,6 +2060,13 @@ fn filter_config_field_color_list(
     })
 }
 
+fn color_default(default: Option<u32>) -> proc_macro2::TokenStream {
+    match default {
+        Some(code) => quote::quote!(Some(::aviutl2::filter::FilterConfigColorValue(#code))),
+        None => quote::quote!(None::<::aviutl2::filter::FilterConfigColorValue>),
+    }
+}
+
 fn filter_config_field_color(
     field: &syn::Field,
     recognized_attr: &syn::Attribute,
@@ -2048,109 +2074,117 @@ fn filter_config_field_color(
     let mut name = None;
     let mut salt = None;
     let mut default = None;
-
+    let mut use_undefined = false;
+    let mut use_alpha_channel = false;
     recognized_attr.parse_nested_meta(|m| {
         if m.path.is_ident("name") {
             name = Some(m.value()?.parse::<syn::LitStr>()?.value());
         } else if m.path.is_ident("salt") {
             salt = Some(m.value()?.parse::<syn::LitStr>()?.value());
         } else if m.path.is_ident("default") {
-            let lit = m.value()?;
-            default = Some(
-                lit.parse::<syn::Lit>()
-                    .and_then(|lit| parse_color_lit(&lit))
-                    .or_else(|_| {
-                        let expr = lit.parse::<syn::Expr>()?;
-                        if let syn::Expr::Tuple(expr_tuple) = expr {
-                            parse_color_tuple(&expr_tuple)
-                        } else {
-                            Err(syn::Error::new_spanned(
-                                expr,
-                                "Failed to parse color (expected integer, string literal, or tuple)",
-                            ))
-                        }
-                    })?,
-                );
+            default = Some(m.value()?.parse::<syn::Expr>()?);
+        } else if m.path.is_ident("use_undefined") {
+            use_undefined = m.value()?.parse::<syn::LitBool>()?.value;
+        } else if m.path.is_ident("use_alpha_channel") {
+            use_alpha_channel = m.value()?.parse::<syn::LitBool>()?.value;
         } else {
             return Err(m.error("Unknown attribute for color"));
         }
-
         Ok(())
-
     })?;
-
-    let name = with_salt(name, salt, field.ident.as_ref().unwrap());
-    let Some(default) = default else {
-        return Err(syn::Error::new_spanned(
-            recognized_attr,
-            "default is required",
-        ));
-    };
-    return Ok(FilterConfigField::Color {
-        id: field.ident.as_ref().unwrap().to_string(),
-        name,
-        default,
-    });
-
-    fn parse_color_lit(lit: &syn::Lit) -> Result<u32, syn::Error> {
-        match lit {
-            syn::Lit::Int(lit_int) => {
-                let value = lit_int.base10_parse::<u32>()?;
-                if value > 0xFFFFFF {
-                    return Err(syn::Error::new_spanned(
-                        lit,
-                        "Color value must be between 0x000000 and 0xFFFFFF",
-                    ));
-                }
-                Ok(value)
+    let expr =
+        default.ok_or_else(|| syn::Error::new_spanned(recognized_attr, "default is required"))?;
+    let rgb_alpha = if use_alpha_channel { 255 } else { 0 };
+    let default = match &expr {
+        syn::Expr::Path(path) if path.path.is_ident("None") => {
+            if !use_undefined {
+                return Err(syn::Error::new_spanned(
+                    path,
+                    "None requires use_undefined = true",
+                ));
             }
-            syn::Lit::Str(lit_str) => {
-                let s = lit_str.value();
-                let s = s.trim_start_matches('#');
-                if s.len() != 6 {
-                    return Err(syn::Error::new_spanned(
-                        lit,
-                        "Color string must be in the format #RRGGBB",
-                    ));
-                }
-                let value = u32::from_str_radix(s, 16).map_err(|_| {
-                    syn::Error::new_spanned(lit, "Color string must be in the format #RRGGBB")
-                })?;
-                Ok(value)
+            None
+        }
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Int(lit),
+            ..
+        }) => {
+            let code = lit.base10_parse::<u32>()?;
+            if !use_alpha_channel && code > 0xffffff {
+                return Err(syn::Error::new_spanned(
+                    lit,
+                    "RGB color must be in 0x000000..=0xFFFFFF",
+                ));
             }
-            _ => Err(syn::Error::new_spanned(
-                lit,
-                "Failed to parse color (expected integer or string literal)",
-            )),
+            Some(code)
         }
-    }
-    fn parse_color_tuple(lit: &syn::ExprTuple) -> Result<u32, syn::Error> {
-        if lit.elems.len() != 3 {
-            return Err(syn::Error::new_spanned(
-                lit,
-                "Color tuple must have exactly 3 elements",
-            ));
+        syn::Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::Str(lit),
+            ..
+        }) => {
+            let text = lit.value();
+            let digits = text.trim_start_matches('#');
+            if !(digits.len() == 6 || (use_alpha_channel && digits.len() == 8))
+                || !digits.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err(syn::Error::new_spanned(
+                    lit,
+                    if use_alpha_channel {
+                        "Expected #RRGGBB or #RRGGBBAA"
+                    } else {
+                        "Expected #RRGGBB"
+                    },
+                ));
+            }
+            let code = u32::from_str_radix(digits, 16).unwrap();
+            Some(if digits.len() == 8 {
+                code.rotate_right(8)
+            } else {
+                code | (u32::from(rgb_alpha) << 24)
+            })
         }
-        let mut rgb = [0u8; 3];
-        for (i, expr) in lit.elems.iter().enumerate() {
-            match expr {
-                syn::Expr::Lit(syn::ExprLit {
-                    lit: syn::Lit::Int(lit_int),
+        syn::Expr::Tuple(tuple) => {
+            if !(tuple.elems.len() == 3 || (use_alpha_channel && tuple.elems.len() == 4)) {
+                return Err(syn::Error::new_spanned(
+                    tuple,
+                    if use_alpha_channel {
+                        "Expected (R, G, B) or (R, G, B, A)"
+                    } else {
+                        "Expected (R, G, B)"
+                    },
+                ));
+            }
+            let mut rgba = [0, 0, 0, rgb_alpha];
+            for (component, expr) in rgba.iter_mut().zip(&tuple.elems) {
+                let syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Int(lit),
                     ..
-                }) => {
-                    let value = lit_int.base10_parse::<u8>()?;
-                    rgb[i] = value;
-                }
-                _ => {
+                }) = expr
+                else {
                     return Err(syn::Error::new_spanned(
                         expr,
                         "Color tuple elements must be integer literals",
                     ));
-                }
+                };
+                *component = lit.base10_parse::<u8>()?;
             }
+            let [r, g, b, a] = rgba;
+            Some(u32::from_be_bytes([a, r, g, b]))
         }
-        Ok(((rgb[0] as u32) << 16) | ((rgb[1] as u32) << 8) | (rgb[2] as u32))
-    }
+        _ => {
+            return Err(syn::Error::new_spanned(
+                expr,
+                "Expected a color integer, string, tuple, or None",
+            ));
+        }
+    };
+    Ok(FilterConfigField::Color {
+        id: field.ident.as_ref().unwrap().to_string(),
+        name: with_salt(name, salt, field.ident.as_ref().unwrap()),
+        default,
+        use_undefined,
+        use_alpha_channel,
+    })
 }
 
 fn filter_config_field_select(

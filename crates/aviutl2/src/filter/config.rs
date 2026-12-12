@@ -126,7 +126,7 @@ pub(crate) enum FilterConfigItemValue {
     Track(f64),
     Check(bool),
     CheckSection(bool),
-    Color(FilterConfigColorValue),
+    Color(Option<FilterConfigColorValue>),
     ColorList(Vec<FilterConfigColorListValue>),
     Select(i32),
     Font(String),
@@ -205,9 +205,21 @@ impl FilterConfigItem {
             },
             FilterConfigItem::Color(item) => aviutl2_sys::filter2::FILTER_ITEM {
                 color: aviutl2_sys::filter2::FILTER_ITEM_COLOR {
-                    r#type: leak_manager.leak_as_wide_string("color"),
+                    r#type: leak_manager.leak_as_wide_string("color2"),
                     name: leak_manager.leak_as_wide_string(&item.name),
-                    value: item.value.into(),
+                    value: match item.value {
+                        Some(color) if item.flag.use_alpha_channel => color.into(),
+                        Some(color) => FilterConfigColorValue(color.0 | 0xff00_0000).into(),
+                        None => {
+                            assert!(
+                                item.flag.use_undefined,
+                                "Undefined color requires use_undefined"
+                            );
+                            FilterConfigColorValue(0xff00_0000).into()
+                        }
+                    },
+                    flag: item.flag.to_bits(),
+                    is_undefined: item.value.is_none(),
                 },
             },
             FilterConfigItem::Select(item) => {
@@ -398,9 +410,20 @@ impl FilterConfigItem {
                 let raw_check = unsafe { &(*raw).check };
                 FilterConfigItemValue::Check(raw_check.value)
             }
-            "color" => {
-                let raw_color = unsafe { &(*raw).color };
-                FilterConfigItemValue::Color(raw_color.value.into())
+            "color" => FilterConfigItemValue::Color(Some(unsafe { (*raw).color.value }.into())),
+            "color2" => {
+                let color = unsafe { &(*raw).color };
+                let flag = FilterConfigColorFlag::from_bits(color.flag);
+                let value = if flag.use_undefined && color.is_undefined {
+                    None
+                } else if flag.use_alpha_channel {
+                    Some(color.value.into())
+                } else {
+                    Some(FilterConfigColorValue(
+                        unsafe { color.value.code } & 0x00ff_ffff,
+                    ))
+                };
+                FilterConfigItemValue::Color(value)
             }
             "colorlist" => {
                 let raw = raw.cast::<aviutl2_sys::filter2::FILTER_ITEM_COLOR_LIST<0>>();
@@ -659,8 +682,22 @@ pub struct FilterConfigCheckSection {
 pub struct FilterConfigColor {
     /// 設定名。
     pub name: String,
-    /// 設定値。
-    pub value: FilterConfigColorValue,
+    /// 設定値。`None`は未指定を表します。
+    pub value: Option<FilterConfigColorValue>,
+    /// 色選択のフラグ。
+    pub flag: FilterConfigColorFlag,
+}
+
+define_bitflag! {
+    /// 色選択のフラグ。
+    #[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    #[non_exhaustive]
+    pub struct FilterConfigColorFlag: i32 {
+        /// 未指定を利用するか。
+        use_undefined: aviutl2_sys::filter2::FILTER_ITEM_COLOR_FLAG::USE_UNDEFINED,
+        /// アルファ値を利用するか。
+        use_alpha_channel: aviutl2_sys::filter2::FILTER_ITEM_COLOR_FLAG::USE_ALPHA_CHANNEL,
+    }
 }
 
 /// 色リスト。
@@ -806,9 +843,24 @@ impl FilterConfigColorValue {
         (r, g, b)
     }
 
+    /// 色をRGBA形式の各成分に分解して取得します。
+    pub fn to_rgba(&self) -> (u8, u8, u8, u8) {
+        let r = ((self.0 >> 16) & 0xFF) as u8;
+        let g = ((self.0 >> 8) & 0xFF) as u8;
+        let b = (self.0 & 0xFF) as u8;
+        let a = ((self.0 >> 24) & 0xFF) as u8;
+        (r, g, b, a)
+    }
+
     /// RGB形式の各成分から色を作成します。
     pub fn from_rgb(r: u8, g: u8, b: u8) -> Self {
         let value = (r as u32) << 16 | (g as u32) << 8 | (b as u32);
+        FilterConfigColorValue(value)
+    }
+
+    /// RGBA形式の各成分から色を作成します。
+    pub fn from_rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
+        let value = (a as u32) << 24 | (r as u32) << 16 | (g as u32) << 8 | (b as u32);
         FilterConfigColorValue(value)
     }
 }
