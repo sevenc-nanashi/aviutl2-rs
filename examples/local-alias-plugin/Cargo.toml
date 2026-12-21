@@ -14,6 +14,7 @@ crate-type = ["cdylib"]
 [dependencies]
 anyhow = "1.0.104"
 aviutl2 = { workspace = true, features = ["serde"] }
-aviutl2-eframe.workspace = true
+aviutl2-cpui.workspace = true
+open = "5"
 serde = { version = "1.0.229", features = ["derive"] }
 tracing = "0.1.44"

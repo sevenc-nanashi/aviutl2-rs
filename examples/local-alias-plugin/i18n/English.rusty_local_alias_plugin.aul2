@@ -7,6 +7,11 @@
 新しいエイリアス名=New alias name
 プラグイン情報=Plugin Info
 ヘッダーを折りたたむ=Collapse Header
+バージョン: {version}=Version: {version}
+プロジェクトローカルなエイリアスを管理するAviUtl2プラグイン。=An AviUtl2 plugin for managing project-local aliases.
+ここでエイリアスを選択した後、「ローカルエイリアスを配置」メニューで配置してください。=Select an alias here, then insert it from the "Insert Local Alias" menu.
+開発者=Developer
+ソースコード:=Source Code:
 保存=Save
 キャンセル=Cancel
 エイリアス "{}" を削除しますか？=Delete alias "{}"?

@@ -2,6 +2,8 @@ use aviutl2::AnyResult;
 
 mod gui;
 mod metronome;
+#[path = "../../plugin_header.rs"]
+mod plugin_header;
 mod wav;
 
 pub static EDIT_HANDLE: aviutl2::generic::GlobalEditHandle =
@@ -9,7 +11,7 @@ pub static EDIT_HANDLE: aviutl2::generic::GlobalEditHandle =
 
 #[aviutl2::plugin(GenericPlugin)]
 pub struct MetronomePlugin {
-    window: aviutl2_eframe::EframeWindow,
+    window: aviutl2_cpui::CpuiWindow,
     metronome: aviutl2::generic::SubPlugin<crate::metronome::MetronomeFilter>,
 }
 
@@ -17,10 +19,7 @@ impl aviutl2::generic::GenericPlugin for MetronomePlugin {
     fn new(info: aviutl2::AviUtl2Info) -> AnyResult<Self> {
         Self::init_logging();
         tracing::info!("Initializing Rusty Metronome Plugin...");
-        let window =
-            aviutl2_eframe::EframeWindow::new("RustyMetronomePlugin", move |cc, handle| {
-                Ok(Box::new(gui::MetronomeApp::new(cc, handle)))
-            })?;
+        let window = aviutl2_cpui::CpuiWindow::new("RustyMetronomePlugin", gui::MetronomeApp::new)?;
 
         Ok(Self {
             window,
@@ -40,19 +39,20 @@ impl aviutl2::generic::GenericPlugin for MetronomePlugin {
 
     fn register(&mut self, registry: &mut aviutl2::generic::HostAppHandle) {
         registry.register_filter_plugin(&self.metronome);
-        if let Ok(handle) = self.window.handle() {
-            registry
-                .register_window_client("Rusty Metronome Plugin", &handle)
-                .unwrap();
-        }
+        registry
+            .register_window_client("Rusty Metronome Plugin", &self.window)
+            .unwrap();
         let edit_handle = registry.create_edit_handle();
         EDIT_HANDLE.init(edit_handle);
     }
 
     fn event_reload_language(&mut self) {
-        if let Ok(ctx) = self.window.egui_ctx() {
-            ctx.request_repaint();
-        }
+        self.window.request_repaint().unwrap();
+    }
+
+    fn on_project_load(&mut self, _: &mut aviutl2::generic::ProjectFile) {
+        crate::gui::update_current_bpm();
+        self.window.apply_dpi(&EDIT_HANDLE).unwrap();
     }
 
     fn on_clear_cache(&mut self, _edit_section: &aviutl2::generic::EditSection) {
@@ -61,16 +61,11 @@ impl aviutl2::generic::GenericPlugin for MetronomePlugin {
 
     fn event_change_edit_frame(&mut self) {
         crate::gui::update_current_bpm();
-        if let Ok(ctx) = self.window.egui_ctx() {
-            ctx.request_repaint()
-        }
+        self.window.request_repaint().unwrap();
     }
 
     fn event_change_scene_info(&mut self) {
-        crate::gui::update_current_bpm();
-        if let Ok(ctx) = self.window.egui_ctx() {
-            ctx.request_repaint()
-        }
+        self.event_change_edit_frame();
     }
 }
 

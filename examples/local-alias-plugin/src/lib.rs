@@ -2,6 +2,8 @@ use aviutl2::AnyResult;
 use std::sync::{Arc, Mutex};
 
 mod gui;
+#[path = "../../plugin_header.rs"]
+mod plugin_header;
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
 pub struct AliasEntry {
@@ -98,11 +100,9 @@ static EDIT_HANDLE: aviutl2::generic::GlobalEditHandle = aviutl2::generic::Globa
 
 #[aviutl2::plugin(GenericPlugin)]
 pub struct LocalAliasPlugin {
-    window: aviutl2_eframe::EframeWindow,
+    window: aviutl2_cpui::CpuiWindow,
     state: Arc<Mutex<AliasState>>,
 }
-unsafe impl Send for LocalAliasPlugin {}
-unsafe impl Sync for LocalAliasPlugin {}
 
 impl aviutl2::generic::GenericPlugin for LocalAliasPlugin {
     fn new(_info: aviutl2::AviUtl2Info) -> AnyResult<Self> {
@@ -110,10 +110,9 @@ impl aviutl2::generic::GenericPlugin for LocalAliasPlugin {
         tracing::info!("Initializing Rusty Local Alias Plugin...");
         let state = Arc::new(Mutex::new(AliasState::default()));
         let ui_state = Arc::clone(&state);
-        let window =
-            aviutl2_eframe::EframeWindow::new("RustyLocalAliasPlugin", move |cc, handle| {
-                Ok(Box::new(gui::LocalAliasApp::new(cc, ui_state, handle)))
-            })?;
+        let window = aviutl2_cpui::CpuiWindow::new("RustyLocalAliasPlugin", move || {
+            gui::LocalAliasApp::new(ui_state)
+        })?;
 
         Ok(LocalAliasPlugin { window, state })
     }
@@ -131,17 +130,13 @@ impl aviutl2::generic::GenericPlugin for LocalAliasPlugin {
     fn register(&mut self, registry: &mut aviutl2::generic::HostAppHandle) {
         EDIT_HANDLE.init(registry.create_edit_handle());
         registry.register_menus::<LocalAliasPlugin>();
-        if let Ok(handle) = self.window.handle() {
-            registry
-                .register_window_client("Rusty Local Alias Plugin", &handle)
-                .unwrap();
-        }
+        registry
+            .register_window_client("Rusty Local Alias Plugin", &self.window)
+            .unwrap();
     }
 
     fn event_reload_language(&mut self) {
-        if let Ok(ctx) = self.window.egui_ctx() {
-            ctx.request_repaint();
-        }
+        self.window.request_repaint().unwrap();
     }
 
     fn on_project_load(&mut self, project: &mut aviutl2::generic::ProjectFile) {
@@ -153,7 +148,8 @@ impl aviutl2::generic::GenericPlugin for LocalAliasPlugin {
         let mut state = self.state.lock().unwrap();
         state.set_aliases(aliases);
         state.set_selected_index(None);
-        let _ = self.window.egui_ctx().map(|ctx| ctx.request_repaint());
+        drop(state);
+        self.window.apply_dpi(&EDIT_HANDLE).unwrap();
     }
 
     fn on_project_save(&mut self, project: &mut aviutl2::generic::ProjectFile) {
@@ -194,7 +190,7 @@ impl LocalAliasPlugin {
             name: "New Alias".to_string(),
             alias,
         });
-        self.window.egui_ctx()?.request_repaint();
+        self.window.request_repaint()?;
         Ok(())
     }
 
