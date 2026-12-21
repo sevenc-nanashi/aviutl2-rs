@@ -14,13 +14,10 @@ crate-type = ["cdylib"]
 [dependencies]
 anyhow = "1.0.104"
 aviutl2 = { workspace = true, features = ["serde"] }
-aviutl2-eframe.workspace = true
-serde = { version = "1.0.229", features = ["derive"] }
+aviutl2-cpui.workspace = true
 nucleo-matcher = "0.3.1"
-# lindera = { version = "2.0.1", features = ["embed-ipadic"] }
-itertools = "0.15.0"
-egui_extras = { version = "0.36.2", features = ["svg"] }
-iconify = "0.3.1"
-formatx = "0.4.2"
-windows = { version = "0.62.2", features = ["Win32_System_Diagnostics_Debug", "Win32_UI_WindowsAndMessaging"] }
-
+open = "5.4.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+unicode-segmentation = "1"
+windows-sys = { version = "0.101", features = ["Win32_UI_Input_KeyboardAndMouse"] }

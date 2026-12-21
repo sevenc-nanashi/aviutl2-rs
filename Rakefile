@@ -27,6 +27,7 @@ main_crates = %w[
   aviutl2-macros
   aviutl2-alias
   aviutl2-eframe
+  aviutl2-cpui
 ]
 
 def au2(*args)
